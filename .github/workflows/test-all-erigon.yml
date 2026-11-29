@@ -7,7 +7,7 @@ on:
       - 'release/**'
   pull_request:
     branches:
-      - main 
+      - main
     types:
       - opened
       - reopened
@@ -18,15 +18,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  # 
+  #
   # This first job is used to determine if changes are within out-of-scope dirs or files (in such case the tests are not run because they would be meaningless)
   # NOTE: this logic is needed because the simple 'paths-ignore:' doesn't work since this workflow is set as a mandatory/required check for this repo
   # - '**/.github/workflows/**' is currently commented to avoid unintended freeze in case of concurrent changes outside the excluded paths (further development will be done in due course)
-  # 
+  #
   source-of-changes:
     runs-on: ubuntu-latest
     outputs:
-      changed_files: ${{ steps.filter.outputs.changed_files }}
+      changed_files: ${{ steps.filter.outputs.changed_files == 'false' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -35,21 +35,22 @@ jobs:
         id: filter
         uses: dorny/paths-filter@v3
         with:
+          predicate-quantifier: every
           filters: |
             changed_files:
-              - 'dashboards/**'
-              # - '**/.github/workflows/**'
-              - '**/.github/workflows/backups-dashboards.yml'
+              - '!dashboards/**'
+              # - '!**/.github/workflows/**'
+              - '!**/.github/workflows/backups-dashboards.yml'
 
   tests-mac-linux:
     needs: source-of-changes
     concurrency:
-      # concurrency group: there can be at most one running and one pending job in a 
-      # concurrency group at any time. So for commits on main/release, we use different 
+      # concurrency group: there can be at most one running and one pending job in a
+      # concurrency group at any time. So for commits on main/release, we use different
       # concurrency group per commit; for other branches, we use a branch-level CG.
       group: >-
         ${{
-          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && 
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) &&
           format('tests-all-erigon-{0}-{1}', matrix.os, github.run_id) ||
           format('tests-all-erigon-{0}-{1}', matrix.os, github.ref)
         }}
@@ -68,26 +69,26 @@ jobs:
         run: |
           set +x
           echo "I am being served by this runner: $RUNNER_NAME"
-          
+
       - name: Checkout code
         if: needs.source-of-changes.outputs.changed_files != 'true'
         uses: actions/checkout@v4
-        
+
       - name: Update submodules
         if: needs.source-of-changes.outputs.changed_files != 'true'
         run: git submodule update --init --recursive --force
-        
+
       - name: Setup Go environment
         if: needs.source-of-changes.outputs.changed_files != 'true'
         uses: actions/setup-go@v5
         with:
           go-version: '1.24'
           cache: ${{ contains(fromJSON('["refs/heads/main","refs/heads/release/3.0","refs/heads/release/2.61"]'), github.ref) }}
-          
+
       - name: Install dependencies on Linux
         if: runner.os == 'Linux' && needs.source-of-changes.outputs.changed_files != 'true'
         run: sudo apt update && sudo apt install build-essential
-        
+
       - name: Run all tests on ${{ matrix.os }}
         if: needs.source-of-changes.outputs.changed_files != 'true'
         run: GOGC=80 make test-all-race
@@ -104,14 +105,13 @@ jobs:
         if: needs.source-of-changes.outputs.changed_files == 'true'
         run: echo "This check does not make sense for changes within out-of-scope directories"
 
-
   tests-windows:
     needs: source-of-changes
     concurrency:
       group: >-
         ${{
-          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && 
-          format('tests-all-erigon-{0}-{1}-{2}', matrix.os, github.run_id) ||
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) &&
+          format('tests-all-erigon-{0}-{1}', matrix.os, github.run_id) ||
           format('tests-all-erigon-{0}-{1}', matrix.os, github.ref)
         }}
       cancel-in-progress: true
@@ -124,7 +124,7 @@ jobs:
       - name: Checkout code on ${{ matrix.os }}
         if: needs.source-of-changes.outputs.changed_files != 'true'
         uses: actions/checkout@v4
-        
+
       - name: Setup Go environment on ${{ matrix.os }}
         if: needs.source-of-changes.outputs.changed_files != 'true'
         uses: actions/setup-go@v5
@@ -139,7 +139,7 @@ jobs:
             C:\ProgramData\chocolatey\lib\mingw
             C:\ProgramData\chocolatey\lib\cmake
           key: chocolatey-${{ matrix.os }}
-          
+
       - name: Install dependencies on ${{ matrix.os }}
         if: needs.source-of-changes.outputs.changed_files != 'true'
         run: |
