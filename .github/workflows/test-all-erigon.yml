@@ -17,6 +17,9 @@ on:
     - cron: '20 16 * * *' # daily at 16:20 UTC
   workflow_dispatch:
 
+env:
+  GOPROXY: https://proxy.golang.org,https://goproxy.io,direct
+
 jobs:
   # 
   # This first job is used to determine if changes are within out-of-scope dirs or files (in such case the tests are not run because they would be meaningless)
@@ -111,7 +114,7 @@ jobs:
       group: >-
         ${{
           (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && 
-          format('tests-all-erigon-{0}-{1}-{2}', matrix.os, github.run_id) ||
+          format('tests-all-erigon-{0}-{1}', matrix.os, github.run_id) ||
           format('tests-all-erigon-{0}-{1}', matrix.os, github.ref)
         }}
       cancel-in-progress: true
